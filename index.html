@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>순발력의 신</title>
+
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="icon.png">
+
+    <link rel="manifest"
+        href="data:application/manifest+json,{%22name%22:%22순발력의신%22,%22short_name%22:%22순발력의신%22,%22start_url%22:%22.%22,%22display%22:%22standalone%22,%22background_color%22:%22%230d0d0d%22,%22theme_color%22:%22%2300ffcc%22,%22icons%22:[{%22src%22:%22icon.png%22,%22sizes%22:%22512x512%22,%22type%22:%22image/png%22}]} ">
+
+    <style>
+        :root {
+            --bg: #0d0d0d;
+            --card: #1a1a1a;
+            --primary: #00ffcc;
+            --danger: #ff0055;
+            --gold: #ffcc00;
+        }
+
+        * {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg);
+            color: white;
+            font-family: 'Pretendard', -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            text-align: center;
+            background: var(--card);
+            padding: 2rem;
+            border-radius: 30px;
+            box-shadow: 0 0 30px rgba(0, 255, 204, 0.1);
+            width: 90%;
+            max-width: 400px;
+            border: 1px solid #222;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            margin: 0;
+            color: var(--primary);
+            letter-spacing: 1px;
+        }
+
+        #stage-info {
+            font-size: 0.8rem;
+            color: #888;
+            margin-top: 8px;
+            font-weight: bold;
+        }
+
+        #target-info {
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+            color: #aaa;
+            min-height: 1.2rem;
+        }
+
+        #timer {
+            font-size: clamp(4rem, 15vw, 5.5rem);
+            font-weight: 900;
+            font-variant-numeric: tabular-nums;
+            margin: 1.5rem 0;
+            letter-spacing: -2px;
+            color: white;
+        }
+
+        #mainBtn {
+            width: 100%;
+            padding: 1.3rem;
+            font-size: 1.6rem;
+            font-weight: 900;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            background: var(--primary);
+            color: #000;
+            transition: transform 0.05s;
+            touch-action: manipulation;
+        }
+
+        #mainBtn.stop {
+            background: var(--danger);
+            color: white;
+        }
+
+        #mainBtn:active {
+            transform: scale(0.96);
+        }
+
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(13, 13, 13, 0.98);
+            border-radius: 30px;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        #overlay h2 {
+            color: var(--gold);
+            font-size: 1.8rem;
+            margin-bottom: 0.5rem;
+        }
+
+        #over-msg {
+            font-size: 0.95rem;
+            line-height: 1.5;
+            color: #eee;
+            margin-bottom: 1.5rem;
+            padding: 0 1rem;
+        }
+
+        .overlay-btns {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            width: 85%;
+        }
+
+        .next-btn {
+            background: var(--primary);
+            color: #000;
+            border: none;
+            padding: 1.1rem;
+            border-radius: 15px;
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+
+        .stay-btn {
+            background: transparent;
+            color: #666;
+            border: 1px solid #333;
+            padding: 0.9rem;
+            border-radius: 15px;
+        }
+
+        #result-rank {
+            font-size: 1.3rem;
+            font-weight: 800;
+            margin-top: 1rem;
+            min-height: 1.5rem;
+        }
+
+        #history {
+            margin-top: 1rem;
+            font-size: 0.75rem;
+            color: #444;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h1>순발력의 신</h1>
+        <div id="stage-info">STEP 1</div>
+        <div id="target-info">보이는 10.00초 맞추기</div>
+        <div id="timer">0.00</div>
+        <button id="mainBtn">START</button>
+        <div id="result-rank"></div>
+        <div id="history">기록 없음</div>
+
+        <div id="overlay">
+            <h2 id="over-title">LEVEL UP!</h2>
+            <p id="over-msg">도전에 성공했습니다!<br>다음 단계에 도전하시겠습니까?</p>
+            <div class="overlay-btns">
+                <button class="next-btn" id="nextStepBtn">다음 단계 도전</button>
+                <button class="stay-btn" id="closeOverlayBtn">현재 단계 유지</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentStep = 1, startTime, timerId, isRunning = false, records = [];
+        const timerDisp = document.getElementById('timer'), mainBtn = document.getElementById('mainBtn'),
+            stageInfo = document.getElementById('stage-info'), targetInfo = document.getElementById('target-info'),
+            overlay = document.getElementById('overlay'), rankDisp = document.getElementById('result-rank'),
+            historyDisp = document.getElementById('history');
+
+        const handleAction = (e) => { e.preventDefault(); if (!isRunning) start(); else stop(); };
+        mainBtn.addEventListener('pointerdown', handleAction);
+        window.addEventListener('keydown', (e) => { if (e.code === 'Space' && overlay.style.display !== 'flex') { e.preventDefault(); if (!isRunning) start(); else stop(); } });
+
+        function start() {
+            isRunning = true; startTime = performance.now();
+            mainBtn.innerText = "STOP"; mainBtn.classList.add('stop');
+            rankDisp.innerText = ""; update();
+        }
+        function update() {
+            if (!isRunning) return;
+            const elapsed = (performance.now() - startTime) / 1000;
+            const isBlind = (currentStep === 2 || currentStep === 4) && elapsed >= 7.0;
+            timerDisp.innerText = isBlind ? (currentStep <= 2 ? "?.??" : "?.???") : elapsed.toFixed(currentStep <= 2 ? 2 : 3);
+            timerId = requestAnimationFrame(update);
+        }
+        function stop() {
+            if (!isRunning) return;
+            isRunning = false; cancelAnimationFrame(timerId);
+            mainBtn.innerText = "RETRY"; mainBtn.classList.remove('stop');
+            const finalTime = (performance.now() - startTime) / 1000, precision = currentStep <= 2 ? 2 : 3,
+                diff = Math.abs(10.000 - finalTime).toFixed(precision);
+            timerDisp.innerText = finalTime.toFixed(precision);
+            checkResult(diff, finalTime.toFixed(precision));
+        }
+        function checkResult(diff, time) {
+            let rank = "", color = "#444";
+            const d = parseFloat(diff);
+            if (d === 0) { rank = "GOD (신)"; color = "var(--gold)"; showChallenge(); }
+            else if (d <= 0.05) { rank = "EXCELLENT"; color = "var(--primary)"; }
+            else if (d <= 0.2) { rank = "GREAT"; color = "white"; }
+            else rank = "TRY AGAIN";
+            rankDisp.innerText = rank; rankDisp.style.color = color;
+            records.unshift(time); if (records.length > 3) records.pop();
+            historyDisp.innerText = "기록: " + records.join(" | ");
+        }
+        function showChallenge() {
+            if (currentStep >= 4) {
+                document.getElementById('over-title').innerText = "최종 정복!";
+                document.getElementById('over-msg').innerText = "모든 단계를 마스터하셨습니다!";
+                document.querySelector('.next-btn').style.display = 'none';
+            } else {
+                document.getElementById('over-title').innerText = `STEP ${currentStep} CLEAR!`;
+            }
+            overlay.style.display = 'flex';
+        }
+        document.getElementById('nextStepBtn').onclick = () => { currentStep++; updateUI(); overlay.style.display = 'none'; };
+        document.getElementById('closeOverlayBtn').onclick = () => { overlay.style.display = 'none'; };
+        function updateUI() {
+            stageInfo.innerText = `STEP ${currentStep}`;
+            const names = ["", "보이는 10.00초", "블라인드 10.00초", "초정밀 10.000초", "최종 블라인드 10.000초"];
+            targetInfo.innerText = names[currentStep];
+            timerDisp.innerText = currentStep <= 2 ? "0.00" : "0.000";
+        }
+    </script>
+</body>
+
+</html>
